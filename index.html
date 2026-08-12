@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Toolkit de Esteganografía y Cifrado</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+
+<body>
+    <div class="container">
+        <h1>Toolkit de Ocultación de Información</h1>
+        <p class="subtitle">Seguridad, Esteganografía en Imágenes y Procesamiento de Audios</p>
+
+        <div class="tabs">
+            <button class="tab-btn active" onclick="switchTab(event, 'messages')">Cifrado de Mensajes</button>
+            <button class="tab-btn" onclick="switchTab(event, 'images')">Imágenes (Ocultar/Revelar)</button>
+            <button class="tab-btn" onclick="switchTab(event, 'sounds')">Sonidos</button>
+        </div>
+
+        <!-- SECCIÓN MENSAJES -->
+        <div id="messages" class="tab-content active">
+            <h2>Cifrado y Descifrado de Texto</h2>
+            <textarea id="msgInput" placeholder="Escribe tu mensaje aquí..."></textarea>
+            <input type="number" id="shiftInput" value="3" placeholder="Desplazamiento">
+
+            <!-- Botones añadidos/modificados -->
+            <div class="button-group">
+                <button onclick="encryptMsg()">Cifrar Mensaje</button>
+                <button onclick="decryptMsg()" style="background-color: #6c757d;">Descifrar Mensaje</button>
+            </div>
+
+            <div class="output-box" id="msgOutput">Resultado aparecerá aquí...</div>
+        </div>
+
+        <!-- SECCIÓN IMÁGENES -->
+        <div id="images" class="tab-content">
+            <h2>Esteganografía en Imágenes</h2>
+            <div class="grid">
+                <div class="card">
+                    <h3>Ocultar Texto en Imagen</h3>
+                    <form id="hideForm" onsubmit="hideImage(event)">
+                        <input type="file" name="image" accept="image/*" required>
+                        <input type="text" name="secret" placeholder="Mensaje secreto a ocultar" required>
+                        <button type="submit">Ocultar y Descargar</button>
+                    </form>
+                </div>
+                <div class="card">
+                    <h3>Revelar Mensaje de Imagen</h3>
+                    <form id="revealForm" onsubmit="revealImage(event)">
+                        <input type="file" name="image" accept="image/*" required>
+                        <button type="submit">Analizar y Revelar</button>
+                    </form>
+                    <div class="output-box" id="imgOutput">Mensaje oculto aparecerá aquí...</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- SECCIÓN SONIDOS -->
+        <div id="sounds" class="tab-content">
+            <h2>Esteganografía en Sonidos</h2>
+            <p>Sube un archivo de audio (WAV) para ocultar firmas o datos en sus frecuencias.</p>
+            <input type="file" id="soundFile" accept="audio/wav">
+            <button onclick="processSound()">Procesar Audio</button>
+            <div class="output-box" id="soundOutput">Estado del archivo de sonido...</div>
+        </div>
+    </div>
+
+    <script>
+        function switchTab(evt, tabName) {
+            let contents = document.getElementsByClassName("tab-content");
+            for (let c of contents) c.classList.remove("active");
+            let buttons = document.getElementsByClassName("tab-btn");
+            for (let b of buttons) b.classList.remove("active");
+            document.getElementById(tabName).classList.add("active");
+            evt.currentTarget.classList.add("active");
+        }
+
+        async function encryptMsg() {
+            const text = document.getElementById('msgInput').value;
+            const shift = document.getElementById('shiftInput').value;
+            const res = await fetch('/api/message/encrypt', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    text,
+                    shift: parseInt(shift)
+                })
+            });
+            const data = await res.json();
+            document.getElementById('msgOutput').innerText = data.result;
+        }
+
+        // Nueva función para descifrar
+        async function decryptMsg() {
+            const text = document.getElementById('msgInput').value;
+            const shift = document.getElementById('shiftInput').value;
+            const res = await fetch('/api/message/decrypt', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    text,
+                    shift: parseInt(shift)
+                })
+            });
+            const data = await res.json();
+            document.getElementById('msgOutput').innerText = data.result;
+        }
+
+        async function hideImage(e) {
+            e.preventDefault();
+            const formData = new FormData(e.target);
+            const res = await fetch('/api/image/hide', {
+                method: 'POST',
+                body: formData
+            });
+            if (res.ok) {
+                const blob = await res.blob();
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'imagen_oculta.png';
+                a.click();
+            } else {
+                alert('Error al procesar la imagen');
+            }
+        }
+
+        async function revealImage(e) {
+            e.preventDefault();
+            const formData = new FormData(e.target);
+            const res = await fetch('/api/image/reveal', {
+                method: 'POST',
+                body: formData
+            });
+            const data = await res.json();
+            document.getElementById('imgOutput').innerText = data.secret;
+        }
+
+        async function processSound() {
+            const fileInput = document.getElementById('soundFile').files[0];
+            if (!fileInput) return alert('Selecciona un archivo de audio');
+            const formData = new FormData();
+            formData.append('sound', fileInput);
+            const res = await fetch('/api/sound/process', {
+                method: 'POST',
+                body: formData
+            });
+            const data = await res.json();
+            document.getElementById('soundOutput').innerText = data.status;
+        }
+    </script>
+</body>
+
+</html>
